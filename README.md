@@ -4,6 +4,12 @@ Build and manage Vortexify projects from your terminal. Create resources, synchr
 
 ## Changelog
 
+### v0.1.11
+
+- Show specific graph job names, selected sync versions and triggering measurement changes in job output.
+- Configure knowledge graph discovery, maintenance and per-agent providers (`openai` or `anthropic`) and model IDs, matching SDK agent declarations.
+- Show definition ownership, explicit primary key designation, measurement baselines and version-specific findings in table output.
+
 ### v0.1.10
 
 - Allow API job-start requests to wait for API executions lasting up to 15 minutes.
@@ -316,16 +322,19 @@ knowledge graph analysis marked `not applicable`.
 
 Knowledge graph discovery analyzes sync datasets and uploaded tables. Key and relationship findings become available as analysis progresses; a completed analysis can find no meaningful key or relationship.
 
-After publication, the graph replays saved analysis queries to refresh key uniqueness
-and directional relationship match percentages. Agents investigate initial/physical
-schema changes, newly promising non-key columns (>=20% approximate uniqueness and
->=10% relative growth since the last agent analysis), and saved key/join percentages
-that change by >10% relative to their last agent baseline. Columns already in keys are
-excluded from the new-candidate trigger. Query IDs, validated measurement counts,
-input snapshots, timestamps and errors are retained in `table --json`. Use
-`vortexify table TABLE --deployed --json` for separate production measurements;
-ordinary table inspection selects preview. A failed measurement retains its last valid
-values with an error, rather than reporting them as freshly measured.
+After publication, saved SQL queries refresh key uniqueness and directional
+relationship match percentages. These routine checks continue independently of
+automatic AI discovery and maintenance. Definitions record ownership, explicit
+primary key designation and active, invalidated or soft-deleted status. Skipped or
+failed checks retain the last valid measurement and report why it was not refreshed.
+
+Definitions are shared across environments, with analysis and measurement evidence
+for the selected sync versions and exact materialized inputs. Ordinary inspection
+selects preview publications; `vortexify table TABLE --deployed --json` selects
+publications from deployed versions. Routine successful checks can carry existing
+findings forward without AI reanalysis and do not reset the confirmed analysis
+baseline. JSON includes definition IDs, baselines, history, triggers and input
+references; `vortexify job JOB_ID` explains specific graph stages and why they ran.
 
 
 Use `vortexify table TABLE --verbose` or `--json` to inspect findings and associated jobs, and `vortexify logs JOB_ID` to investigate an analysis failure.
@@ -528,6 +537,38 @@ ambiguous targets show an error. Links do not run resources or pin versions.
 The complete convention is in
 [document links](https://github.com/vortexifyai/skills/blob/main/skills/vortexify-project/references/document-links.md).
 
+
+## Knowledge graph configuration
+
+Inspect configuration, control automatic discovery and maintenance, or select models for each agent:
+
+```sh
+vortexify knowledge-graph config --json
+vortexify knowledge-graph config --discovery=true --maintenance=true
+vortexify knowledge-graph config --maintenance=false
+vortexify knowledge-graph config --discovery=false
+vortexify knowledge-graph config --candidate-provider openai --candidate-model YOUR_OPENAI_MODEL_ID
+vortexify knowledge-graph config --key-provider anthropic --key-model YOUR_ANTHROPIC_MODEL_ID
+vortexify knowledge-graph config --relationship-provider openai --relationship-model YOUR_OPENAI_MODEL_ID
+```
+
+Maintenance enables discovery; disabling discovery disables maintenance. Saved SQL checks continue with both disabled.
+
+Providers are `openai` and `anthropic`; model values are provider model IDs or
+snapshot IDs, matching the Python SDK's `Agent(provider=..., model=...)` format.
+There is no CLI model allowlist. Specify a provider and its matching model together
+when switching providers. Only supplied fields are sent; other agents and settings
+stay unchanged. Omitted provider/model fields use platform defaults when no value
+has been saved. The text output shows both provider and model; `--json` returns
+`models` entries such as `{"provider":"openai","model":"YOUR_OPENAI_MODEL_ID"}`.
+
+Existing tier-based server responses remain readable and are displayed as their
+explicit OpenAI model IDs. Provider/model writes require the matching API/watcher revisions. Anthropic
+execution support is separate from storing its configuration.
+
+Model changes apply when an agent starts; existing findings are preserved.
+Configuration reads require viewer access and changes require editor access.
+Existing `knowledge-graph status|enable|disable` commands remain supported.
 
 ## Guardian readiness
 

@@ -26,20 +26,28 @@ type TableSummary struct {
 
 // TableKnowledgeGraph is the existing server's table-level discovery summary.
 type TableKnowledgeGraph struct {
-	Environment        string         `json:"environment,omitempty"`
-	TableID            string         `json:"table_id"`
-	Status             string         `json:"status"`
-	Phase              string         `json:"phase"`
-	JobID              string         `json:"job_id,omitempty"`
-	KeysComplete       bool           `json:"keys_complete"`
-	SchemaCheckOnly    bool           `json:"schema_check_only,omitempty"`
-	Relationships      map[string]int `json:"relationships"`
-	WaitingForTableIDs []string       `json:"waiting_for_table_ids"`
-	PendingJobIDs      []string       `json:"pending_job_ids"`
-	WaitingReason      string         `json:"waiting_reason,omitempty"`
-	Error              string         `json:"error,omitempty"`
-	StartedAt          string         `json:"started_at,omitempty"`
-	CompletedAt        string         `json:"completed_at,omitempty"`
+	Warnings           []map[string]any          `json:"warnings,omitempty"`
+	GraphPublication   map[string]any            `json:"graph_publication,omitempty"`
+	TableVersions      map[string]*int           `json:"table_versions,omitempty"`
+	InputReferences    map[string]map[string]any `json:"input_references,omitempty"`
+	Triggers           []map[string]any          `json:"triggers,omitempty"`
+	Configuration      map[string]any            `json:"configuration,omitempty"`
+	SchemaChanges      []map[string]any          `json:"schema_changes,omitempty"`
+	MeasurementChanges []map[string]any          `json:"measurement_changes,omitempty"`
+	Environment        string                    `json:"environment,omitempty"`
+	TableID            string                    `json:"table_id"`
+	Status             string                    `json:"status"`
+	Phase              string                    `json:"phase"`
+	JobID              string                    `json:"job_id,omitempty"`
+	KeysComplete       bool                      `json:"keys_complete"`
+	SchemaCheckOnly    bool                      `json:"schema_check_only,omitempty"`
+	Relationships      map[string]int            `json:"relationships"`
+	WaitingForTableIDs []string                  `json:"waiting_for_table_ids"`
+	PendingJobIDs      []string                  `json:"pending_job_ids"`
+	WaitingReason      string                    `json:"waiting_reason,omitempty"`
+	Error              string                    `json:"error,omitempty"`
+	StartedAt          string                    `json:"started_at,omitempty"`
+	CompletedAt        string                    `json:"completed_at,omitempty"`
 }
 
 // Flask serializes datetime objects as HTTP dates; other endpoints use ISO dates.
@@ -223,6 +231,8 @@ func (c *Client) ListTables(ctx context.Context, projectID string) ([]TableSumma
 }
 
 type TableKey struct {
+	ID                 string         `json:"id,omitempty"`
+	Definition         map[string]any `json:"definition,omitempty"`
 	MeasurementQueryID string         `json:"measurement_query_id,omitempty"`
 	Measurement        map[string]any `json:"measurement,omitempty"`
 	Columns            []string       `json:"columns"`
@@ -231,35 +241,56 @@ type TableKey struct {
 	DuplicatesReason   string         `json:"duplicates_reason,omitempty"`
 }
 type TableKeyAnalysis struct {
-	Environment      string     `json:"environment,omitempty"`
-	Snapshot         string     `json:"analyzed_sync_version,omitempty"`
-	Keys             []TableKey `json:"keys"`
-	Completed        bool       `json:"completed"`
-	GrainDescription string     `json:"grain_description,omitempty"`
+	InputReference     map[string]any    `json:"input_reference,omitempty"`
+	ColumnBaselines    map[string]any    `json:"column_baselines,omitempty"`
+	ColumnBaselineJobs map[string]string `json:"column_baseline_jobs,omitempty"`
+	Profile            map[string]any    `json:"profile,omitempty"`
+	Schema             map[string]any    `json:"schema,omitempty"`
+	AnalysisSnapshot   map[string]any    `json:"analysis_snapshot,omitempty"`
+	KeySignature       string            `json:"key_signature,omitempty"`
+	SchemaSignature    string            `json:"schema_signature,omitempty"`
+	Warnings           []map[string]any  `json:"warnings,omitempty"`
+	Environment        string            `json:"environment,omitempty"`
+	Snapshot           string            `json:"analyzed_sync_version,omitempty"`
+	Keys               []TableKey        `json:"keys"`
+	Completed          bool              `json:"completed"`
+	GrainDescription   string            `json:"grain_description,omitempty"`
 }
 type TableRelationship struct {
-	QueryID              string         `json:"query_id,omitempty"`
-	Measurement          map[string]any `json:"measurement,omitempty"`
-	LeftMatchPercentage  *float64       `json:"left_match_percentage,omitempty"`
-	RightMatchPercentage *float64       `json:"right_match_percentage,omitempty"`
-	SourceTableID        string         `json:"source_table_id"`
-	TargetTableID        string         `json:"target_table_id"`
-	SourceColumns        []string       `json:"source_columns"`
-	TargetColumns        []string       `json:"target_columns"`
-	Cardinality          string         `json:"cardinality"`
-	RelationshipType     string         `json:"relationship_type,omitempty"`
-	Description          string         `json:"description,omitempty"`
-	MatchingLogic        string         `json:"matching_logic,omitempty"`
+	ID                   string              `json:"id,omitempty"`
+	Status               string              `json:"status,omitempty"`
+	StatusReason         string              `json:"status_reason,omitempty"`
+	ManagementType       string              `json:"management_type,omitempty"`
+	Logic                string              `json:"logic,omitempty"`
+	Baseline             map[string]any      `json:"baseline,omitempty"`
+	ReferencedColumns    map[string][]string `json:"referenced_columns,omitempty"`
+	Revision             int                 `json:"revision,omitempty"`
+	History              []map[string]any    `json:"history,omitempty"`
+	EstablishedByJobID   string              `json:"established_by_job_id,omitempty"`
+	QueryID              string              `json:"query_id,omitempty"`
+	Measurement          map[string]any      `json:"measurement,omitempty"`
+	LeftMatchPercentage  *float64            `json:"left_match_percentage,omitempty"`
+	RightMatchPercentage *float64            `json:"right_match_percentage,omitempty"`
+	SourceTableID        string              `json:"source_table_id"`
+	TargetTableID        string              `json:"target_table_id"`
+	SourceColumns        []string            `json:"source_columns"`
+	TargetColumns        []string            `json:"target_columns"`
+	Cardinality          string              `json:"cardinality"`
+	RelationshipType     string              `json:"relationship_type,omitempty"`
+	Description          string              `json:"description,omitempty"`
+	MatchingLogic        string              `json:"matching_logic,omitempty"`
 }
 type TableRelationshipEvaluation struct {
-	Environment   string                    `json:"environment,omitempty"`
-	References    map[string]map[string]any `json:"references,omitempty"`
-	OtherTableID  string                    `json:"other_table_id"`
-	Status        string                    `json:"status"`
-	Outcome       string                    `json:"outcome,omitempty"`
-	Reason        string                    `json:"reason,omitempty"`
-	LastError     string                    `json:"last_error,omitempty"`
-	Relationships []TableRelationship       `json:"relationships"`
+	InputContextID   string                    `json:"input_context_id,omitempty"`
+	AnalysisSnapshot map[string]any            `json:"analysis_snapshot,omitempty"`
+	Environment      string                    `json:"environment,omitempty"`
+	References       map[string]map[string]any `json:"references,omitempty"`
+	OtherTableID     string                    `json:"other_table_id"`
+	Status           string                    `json:"status"`
+	Outcome          string                    `json:"outcome,omitempty"`
+	Reason           string                    `json:"reason,omitempty"`
+	LastError        string                    `json:"last_error,omitempty"`
+	Relationships    []TableRelationship       `json:"relationships"`
 }
 type TableDetails struct {
 	Publication             map[string]any                `json:"publication,omitempty"`

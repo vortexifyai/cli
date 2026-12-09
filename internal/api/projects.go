@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -98,6 +100,58 @@ type KnowledgeGraphCapacity struct {
 	Limit             *int   `json:"limit"`
 	Available         bool   `json:"available"`
 	Plan              string `json:"plan"`
+}
+
+// KnowledgeGraphModel matches the SDK's optional provider/model declaration.
+// Empty fields use the platform defaults.
+type KnowledgeGraphModel struct {
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
+// Read configurations from servers that still return the previous tier format.
+// Writes always use explicit provider/model objects.
+func (m *KnowledgeGraphModel) UnmarshalJSON(data []byte) error {
+	if len(data) > 0 && data[0] == '"' {
+		var tier string
+		if err := json.Unmarshal(data, &tier); err != nil {
+			return err
+		}
+		models := map[string]string{"mini": "gpt-5.4-mini", "standard": "gpt-5.4", "max": "gpt-5.6-sol"}
+		model, ok := models[tier]
+		if !ok {
+			return fmt.Errorf("unknown legacy graph model tier %q", tier)
+		}
+		*m = KnowledgeGraphModel{Provider: "openai", Model: model}
+		return nil
+	}
+	type modelValue KnowledgeGraphModel
+	var value modelValue
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	*m = KnowledgeGraphModel(value)
+	return nil
+}
+
+type KnowledgeGraphConfiguration struct {
+	DiscoveryEnabled   bool                           `json:"discovery_enabled"`
+	MaintenanceEnabled bool                           `json:"maintenance_enabled"`
+	Models             map[string]KnowledgeGraphModel `json:"models"`
+}
+
+func (c *Client) KnowledgeGraphConfiguration(ctx context.Context, projectID string, changes map[string]any) (*KnowledgeGraphConfiguration, error) {
+	endpoint := "get_knowledge_graph_configuration"
+	values := map[string]any{}
+	if len(changes) > 0 {
+		endpoint = "set_knowledge_graph_configuration"
+		values["changes"] = changes
+	}
+	resp, err := c.Service(ctx, "platform/projects/"+endpoint, projectID, values)
+	if err != nil {
+		return nil, err
+	}
+	return decode[KnowledgeGraphConfiguration](resp)
 }
 
 func (c *Client) KnowledgeGraphCapacity(ctx context.Context, projectID string) (*KnowledgeGraphCapacity, error) {

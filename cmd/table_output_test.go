@@ -56,3 +56,22 @@ func TestTableProseWrapsWithoutSummarizing(t *testing.T) {
 		}
 	}
 }
+
+func TestTableShowsExplicitPrimaryAndInactiveRelationshipStatus(t *testing.T) {
+	details := &api.TableDetails{
+		Table: api.TableSummary{ID: "orders", KnowledgeGraph: &api.TableKnowledgeGraph{Status: "completed", KeysComplete: true}},
+		KeyAnalysis: &api.TableKeyAnalysis{Completed: true, Keys: []api.TableKey{{Columns: []string{"id"}, UniquePercentage: 100,
+			Definition: map[string]any{"primary": true, "status": "active", "management_type": "manual"}}}},
+		RelationshipEvaluations: []api.TableRelationshipEvaluation{{OtherTableID: "customers", Status: "completed", Relationships: []api.TableRelationship{{
+			SourceTableID: "orders", TargetTableID: "customers", SourceColumns: []string{"customer_id"}, TargetColumns: []string{"id"}, Status: "soft_deleted", ManagementType: "agent"}}}},
+	}
+	var out bytes.Buffer
+	if err := printTableDetails(&out, details, map[string]string{"customers": "customers"}, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"designated primary key · active · manually managed", "soft deleted · agent managed", "0 relationships found"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatal(want, out.String())
+		}
+	}
+}

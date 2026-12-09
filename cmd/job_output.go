@@ -36,7 +36,7 @@ func textValue(value any) string {
 	return fmt.Sprint(value)
 }
 func humanLabel(value string) string {
-	known := map[string]string{"table": "Table analysis", "candidates": "Relationship candidate selection", "pair": "Relationship evaluation", "app-deploy": "App deployment", "app-undeploy": "App undeployment", "app-shell-build": "Shell build", "function-run": "API run", "function-test": "API tests", "transform-test": "Transform tests", "api-prepare": "API preparation"}
+	known := map[string]string{"primary-key-analysis": "Primary Key Analysis", "primary-key-check": "Primary Key Uniqueness Check", "relationship-candidates": "Relationship Candidate Discovery", "relationship-analysis": "Relationship Analysis", "relationship-check": "Relationship Match Check", "table": "Table analysis", "candidates": "Relationship candidate selection", "pair": "Relationship evaluation", "app-deploy": "App deployment", "app-undeploy": "App undeployment", "app-shell-build": "Shell build", "function-run": "API run", "function-test": "API tests", "transform-test": "Transform tests", "api-prepare": "API preparation"}
 	if label, ok := known[value]; ok {
 		return label
 	}
@@ -77,6 +77,38 @@ func printExecution(out io.Writer, result api.Execution, asJSON bool) error {
 		return json.NewEncoder(out).Encode(result)
 	}
 	isAPI := result["type"] == "function-run" || result["type"] == "function-test" || result["type"] == "api-prepare"
+	if graph, ok := result["graph"].(map[string]any); ok {
+		fmt.Fprintf(out, "Purpose: %s\n", humanLabel(textValue(graph["purpose"])))
+		for _, input := range objectList(graph["inputs"]) {
+			name := textValue(input["name"])
+			if name == "" {
+				name = textValue(input["table_id"])
+			}
+			if version := input["source_resource_version"]; version != nil {
+				fmt.Fprintf(out, "Input: %s v%v\n", name, version)
+			} else {
+				fmt.Fprintf(out, "Input: %s (upload)\n", name)
+			}
+		}
+		for _, trigger := range objectList(graph["triggers"]) {
+			fmt.Fprintf(out, "Reason: %s", humanLabel(textValue(trigger["kind"])))
+			if trigger["before"] != nil && trigger["after"] != nil {
+				fmt.Fprintf(out, " — baseline %v%% → current %v%%", trigger["before"], trigger["after"])
+				if trigger["relative_change"] != nil {
+					fmt.Fprintf(out, " (%v%% relative)", trigger["relative_change"])
+				}
+			}
+			if reason := textValue(trigger["reason"]); reason != "" {
+				fmt.Fprintf(out, " — %s", reason)
+			}
+			fmt.Fprintln(out)
+		}
+		for _, field := range []struct{ key, label string }{{"source_job_ids", "Triggering jobs"}, {"wait_for_job_ids", "Prerequisite jobs"}, {"warnings", "Warnings"}} {
+			if values, ok := graph[field.key].([]any); ok && len(values) > 0 {
+				fmt.Fprintf(out, "%s: %v\n", field.label, values)
+			}
+		}
+	}
 	timings, _ := result["timings"].(map[string]any)
 	for _, field := range []struct{ key, label string }{{"job_id", "Job"}, {"type", "Type"}, {"resource_name", "Resource"}, {"resource_version", "Version"}, {"status", "Status"}, {"analysis_kind", "Analysis"}, {"environment", "Environment"}} {
 		if value := result[field.key]; value != nil {

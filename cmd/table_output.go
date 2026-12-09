@@ -52,6 +52,24 @@ func printTableDetails(out io.Writer, details *api.TableDetails, names map[strin
 	if analysis := details.KeyAnalysis; analysis != nil {
 		for _, key := range analysis.Keys {
 			fmt.Fprintf(&b, "  %s — %.2f%% unique\n", strings.Join(key.Columns, ", "), key.UniquePercentage)
+			if len(key.Definition) > 0 {
+				label := "alternative candidate"
+				if key.Definition["primary"] == true {
+					label = "designated primary key"
+				}
+				status, _ := key.Definition["status"].(string)
+				if status == "" {
+					status = "active"
+				}
+				management, _ := key.Definition["management_type"].(string)
+				if management == "" {
+					management = "agent"
+				}
+				fmt.Fprintf(&b, "    %s · %s · %s\n", label, strings.ReplaceAll(status, "_", " "), definitionManagement(management))
+			}
+			if status, _ := key.Measurement["status"].(string); status != "" && status != "success" {
+				fmt.Fprintf(&b, "    Latest check: %s (%v); uniqueness shown is the last valid measurement\n", status, key.Measurement["reason"])
+			}
 			if verbose && key.GrainDescription != "" {
 				tableProse(&b, "    ", "Grain: "+key.GrainDescription)
 			}
@@ -72,7 +90,11 @@ func printTableDetails(out io.Writer, details *api.TableDetails, names map[strin
 		if evaluation.Status == "completed" {
 			pairs++
 		}
-		count += len(evaluation.Relationships)
+		for _, relationship := range evaluation.Relationships {
+			if relationship.Status == "" || relationship.Status == "active" {
+				count++
+			}
+		}
 	}
 	if len(details.RelationshipEvaluations) > 0 {
 		pairLabel, relationshipLabel := "pairs", "relationships"
@@ -109,6 +131,9 @@ func printTableDetails(out io.Writer, details *api.TableDetails, names map[strin
 		}
 		fmt.Fprintln(&b)
 		for _, relation := range evaluation.Relationships {
+			if relation.Status != "" {
+				fmt.Fprintf(&b, "    %s · %s\n", strings.ReplaceAll(relation.Status, "_", " "), definitionManagement(relation.ManagementType))
+			}
 			fmt.Fprintf(&b, "    %s → %s  %s\n", columnReference(relation.SourceTableID, relation.SourceColumns), columnReference(relation.TargetTableID, relation.TargetColumns), strings.ReplaceAll(relation.Cardinality, "_", "-"))
 			if relation.Description != "" {
 				tableProse(&b, "      ", relation.Description)
@@ -155,4 +180,11 @@ func printTableDetails(out io.Writer, details *api.TableDetails, names map[strin
 	}
 	_, err := b.WriteTo(out)
 	return err
+}
+
+func definitionManagement(management string) string {
+	if management == "manual" {
+		return "manually managed"
+	}
+	return "agent managed"
 }

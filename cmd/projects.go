@@ -148,7 +148,7 @@ func printProjects(cmd *cobra.Command, projects []api.Project) error {
 // Graph controls use the server as the source of truth.
 func newKnowledgeGraphCommand(opts *options) *cobra.Command {
 	var yes, asJSON bool
-	cmd := &cobra.Command{Use: "knowledge-graph <status|enable|disable>", Short: "Inspect or enable PK and relationship analysis for this project", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	cmd := &cobra.Command{Use: "knowledge-graph <status|enable|disable|config>", Short: "Inspect or enable PK and relationship analysis for this project", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		action := args[0]
 		if action != "status" && action != "enable" && action != "disable" {
 			return fmt.Errorf("choose status, enable or disable")
@@ -203,5 +203,84 @@ func newKnowledgeGraphCommand(opts *options) *cobra.Command {
 	}}
 	cmd.Flags().BoolVar(&yes, "yes", false, "Confirm enabling after displaying capacity impact")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print structured status")
+	cmd.AddCommand(newKnowledgeGraphConfigurationCommand(opts))
 	return cmd
+}
+
+func newKnowledgeGraphConfigurationCommand(opts *options) *cobra.Command {
+	var candidates, keys, relationships, candidateProvider, keyProvider, relationshipProvider string
+	var discovery, maintenance, asJSON bool
+	command := &cobra.Command{Use: "config", Short: "Inspect or configure knowledge graph discovery, maintenance and agent models", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			changes := map[string]any{}
+			if cmd.Flags().Changed("discovery") {
+				changes["discovery_enabled"] = discovery
+			}
+			if cmd.Flags().Changed("maintenance") {
+				changes["maintenance_enabled"] = maintenance
+			}
+			if cmd.Flags().Changed("discovery") && !discovery && maintenance {
+				return fmt.Errorf("maintenance requires discovery")
+			}
+			models := map[string]map[string]string{}
+			for _, agent := range []struct{ name, prefix, provider, model string }{
+				{"candidates", "candidate", candidateProvider, candidates},
+				{"primary_keys", "key", keyProvider, keys},
+				{"relationships", "relationship", relationshipProvider, relationships},
+			} {
+				selection := map[string]string{}
+				if cmd.Flags().Changed(agent.prefix + "-provider") {
+					if agent.provider != "openai" && agent.provider != "anthropic" {
+						return fmt.Errorf("%s provider must be openai or anthropic", agent.name)
+					}
+					selection["provider"] = agent.provider
+				}
+				if cmd.Flags().Changed(agent.prefix + "-model") {
+					if strings.TrimSpace(agent.model) == "" || strings.TrimSpace(agent.model) != agent.model {
+						return fmt.Errorf("%s model must be a non-empty provider model ID without surrounding whitespace", agent.name)
+					}
+					selection["model"] = agent.model
+				}
+				if len(selection) > 0 {
+					models[agent.name] = selection
+				}
+			}
+			if len(models) > 0 {
+				changes["models"] = models
+			}
+			_, cfg, client, err := workspace(opts)
+			if err != nil {
+				return err
+			}
+			result, err := client.KnowledgeGraphConfiguration(cmd.Context(), cfg.ProjectID, changes)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return json.NewEncoder(cmd.OutOrStdout()).Encode(result)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Automatic discovery: %t\nAutomatic maintenance: %t\n", result.DiscoveryEnabled, result.MaintenanceEnabled)
+			for _, agent := range []string{"candidates", "primary_keys", "relationships"} {
+				selection := result.Models[agent]
+				provider, model := selection.Provider, selection.Model
+				if provider == "" {
+					provider = "(default)"
+				}
+				if model == "" {
+					model = "(default)"
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "%s provider: %s\n%s model: %s\n", strings.ReplaceAll(agent, "_", " "), provider, strings.ReplaceAll(agent, "_", " "), model)
+			}
+			return nil
+		}}
+	command.Flags().BoolVar(&discovery, "discovery", false, "Enable or disable automatic discovery (--discovery=false)")
+	command.Flags().BoolVar(&maintenance, "maintenance", false, "Enable or disable automatic maintenance (--maintenance=false)")
+	command.Flags().StringVar(&candidateProvider, "candidate-provider", "", "Candidate agent provider: openai or anthropic")
+	command.Flags().StringVar(&keyProvider, "key-provider", "", "Primary key agent provider: openai or anthropic")
+	command.Flags().StringVar(&relationshipProvider, "relationship-provider", "", "Relationship agent provider: openai or anthropic")
+	command.Flags().StringVar(&candidates, "candidate-model", "", "Candidate agent provider model ID")
+	command.Flags().StringVar(&keys, "key-model", "", "Primary key agent provider model ID")
+	command.Flags().StringVar(&relationships, "relationship-model", "", "Relationship agent provider model ID")
+	command.Flags().BoolVar(&asJSON, "json", false, "Print the complete configuration")
+	return command
 }

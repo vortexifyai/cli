@@ -33,3 +33,18 @@ func TestDiscoveryJobDisplaysSeparateAnalysisKind(t *testing.T) {
 		t.Fatalf("unexpected pair job output: %s", out.String())
 	}
 }
+
+func TestGraphJobDisplaysVersionedInputsAndTriggerEvidence(t *testing.T) {
+	var out bytes.Buffer
+	result := api.Execution{"job_id": "check", "type": "relationship-check", "status": "success", "completed": true,
+		"graph": map[string]any{"purpose": "measurement", "inputs": []any{map[string]any{"name": "Customers", "source_resource_version": float64(3)}},
+			"triggers": []any{map[string]any{"kind": "relationship_match_changed", "before": float64(90), "after": float64(72), "relative_change": float64(-20)}}, "source_job_ids": []any{"sync"}}}
+	if err := printExecution(&out, result, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Relationship Match Check", "Customers v3", "baseline 90% → current 72%", "-20% relative", "Triggering jobs: [sync]"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q: %s", want, out.String())
+		}
+	}
+}
