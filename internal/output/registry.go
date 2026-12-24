@@ -34,6 +34,7 @@ type ResourceStatus struct {
 	Deployment                     string `json:"-"`
 	Upstream, Downstream, Problems []string
 	UpstreamTables                 []string `json:"-"`
+	BuildMemoryMiB                 int      `json:"build_memory_mib,omitempty"`
 }
 
 func PrintStatus(w io.Writer, rows []ResourceStatus) error {
@@ -89,6 +90,11 @@ func PrintStatus(w io.Writer, rows []ResourceStatus) error {
 		}
 		if row.Deployment != "" {
 			if _, err := fmt.Fprintf(w, "  Deployed: %s\n", row.Deployment); err != nil {
+				return err
+			}
+		}
+		if row.BuildMemoryMiB > 0 {
+			if _, err := fmt.Fprintf(w, "  Build memory: %d MiB\n", row.BuildMemoryMiB); err != nil {
 				return err
 			}
 		}

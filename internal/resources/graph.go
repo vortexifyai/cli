@@ -34,6 +34,7 @@ type Registered struct {
 	ConnectorID       string      `json:"connector_id"`
 	SyncID            string      `json:"sync_id"`
 	DatabaseID        string      `json:"database_id"`
+	BuildMemoryMiB    int         `json:"build_memory_mib,omitempty"`
 }
 
 func Key(kind, name string) string { return kind + ":" + name }

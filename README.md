@@ -4,6 +4,10 @@ Build and manage Vortexify projects from your terminal. Create resources, synchr
 
 ## Changelog
 
+### v0.1.12
+
+- Show each app's build memory in `status`, and as `build_memory_mib` in `--json` output.
+
 ### v0.1.11
 
 - Show specific graph job names, selected sync versions and triggering measurement changes in job output.

@@ -82,6 +82,7 @@ func newStatusCommand(opts *options) *cobra.Command {
 			if node.Remote != nil {
 				status.Registration = "registered"
 				status.Files = node.Remote.Files
+				status.BuildMemoryMiB = node.Remote.BuildMemoryMiB
 				status.Change = "modified"
 				switch {
 				case row.Hash == node.Remote.CodeHash:
